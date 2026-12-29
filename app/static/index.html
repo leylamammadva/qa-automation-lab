@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>QA Lab Demo Store</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; }
+      body { margin: 0; background: #f4f7fb; color: #172033; }
+      main { max-width: 42rem; margin: 4rem auto; padding: 2rem; background: white; border-radius: 1rem; box-shadow: 0 1rem 3rem #14213d18; }
+      label { display: block; margin: 1rem 0 .4rem; font-weight: 650; }
+      select, input, button { box-sizing: border-box; width: 100%; padding: .8rem; font: inherit; border: 1px solid #aeb8c8; border-radius: .5rem; }
+      button { margin-top: 1.25rem; border: 0; color: white; background: #155eef; font-weight: 700; cursor: pointer; }
+      button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #84adff; outline-offset: 2px; }
+      #status { min-height: 1.5rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>QA Lab Demo Store</h1>
+      <p>Place a sample order to exercise the local API and browser tests.</p>
+      <form id="order-form">
+        <label for="product">Product</label>
+        <select id="product" name="product_id" required></select>
+        <label for="quantity">Quantity</label>
+        <input id="quantity" name="quantity" type="number" min="1" max="10" value="1" required>
+        <button type="submit">Place order</button>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+    <script>
+      const productSelect = document.querySelector("#product");
+      const quantityInput = document.querySelector("#quantity");
+      const status = document.querySelector("#status");
+      const form = document.querySelector("#order-form");
+      const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+      async function loadProducts() {
+        const response = await fetch("/api/products");
+        if (!response.ok) throw new Error("Could not load products");
+        const products = await response.json();
+        for (const product of products) {
+          const option = document.createElement("option");
+          option.value = product.id;
+          option.textContent = `${product.name} - ${money.format(product.price_cents / 100)}`;
+          productSelect.append(option);
+        }
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        status.textContent = "Submitting order...";
+        try {
+          const response = await fetch("/api/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              product_id: productSelect.value,
+              quantity: Number(quantityInput.value),
+            }),
+          });
+          const body = await response.json();
+          if (!response.ok) throw new Error(body.detail || "Order could not be placed");
+          status.textContent = `Order received: ${body.order_id} - ${money.format(body.total_cents / 100)}`;
+        } catch (error) {
+          status.textContent = `Order failed: ${error.message}`;
+        }
+      });
+
+      loadProducts().catch((error) => {
+        status.textContent = `Store unavailable: ${error.message}`;
+      });
+    </script>
+  </body>
+</html>
