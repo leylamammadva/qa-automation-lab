@@ -17,7 +17,7 @@ jobs:
       - run: playwright install --with-deps chromium
       - run: |
           mkdir -p reports
-          pytest --junitxml=reports/qa-results.xml
+          python -m pytest --junitxml=reports/qa-results.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
